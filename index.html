@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CekPasar AI — Otomatis Cek Harga & Rekomendasi Jual</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .drop-active {
+      border-color: #2563eb !important;
+      background-color: #eff6ff !important;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .spinner {
+      animation: spin 0.9s linear infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Navbar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center font-extrabold text-lg shadow-sm">
+          CP
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900">CekPasar AI</h1>
+          <p class="text-xs text-slate-500">Deteksi Foto Otomatis • Cek Harga Pasar • Rekomendasi Jual</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="connectionBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+          <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+          Siapkan API Key untuk Mode Live
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+
+    <!-- Panel Koneksi Internet AI -->
+    <section class="bg-white rounded-2xl border border-blue-200 shadow-sm p-4 sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div class="flex items-center gap-2">
+          <span class="text-base">🔑</span>
+          <h2 class="text-sm font-bold text-slate-900">Koneksi AI Multimodal (Optimasi Kuota Free Tier)</h2>
+        </div>
+        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer"
+           class="text-xs font-semibold text-blue-600 hover:underline">
+          Ambil API Key Gratis di Google AI Studio ↗
+        </a>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+        <div class="md:col-span-6 flex gap-2">
+          <input type="password" id="apiKeyInput" oninput="saveApiKey()"
+                 placeholder="Tempel Gemini API Key di sini (AIzaSy...)"
+                 class="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <button type="button" onclick="toggleKeyVisibility()" id="toggleKeyBtn"
+                  class="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition shrink-0">
+            👁️ Lihat
+          </button>
+        </div>
+        <div class="md:col-span-6">
+          <select id="modelSelect" onchange="saveModelChoice()"
+                  class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="gemini-3.5-flash-lite">Model: Gemini 3.5 Flash-Lite (Kuota Besar: 500/hari)</option>
+            <option value="gemini-3.6-flash">Model: Gemini 3.6 Flash (Kuota: 20/hari)</option>
+            <option value="gemini-3.8-flash">Model: Gemini 3.8 Flash (Kuota: 20/hari)</option>
+          </select>
+        </div>
+      </div>
+      <p class="text-[11px] text-slate-500 mt-2">
+        Otomatis berpindah ke model cadangan jika kuota harian habis. Jika kuota proyek sedang penuh, gunakan tombol <strong>Mode Simulasi</strong> agar aplikasi tetap berjalan lancar saat diuji guru.
+      </p>
+    </section>
+
+    <!-- Langkah 1: Lampirkan Foto & Kondisi Barang -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2.5">
+          <span class="w-7 h-7 rounded-lg bg-blue-100 text-blue-700 font-bold text-sm flex items-center justify-center">1</span>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">Lampirkan Foto & Kondisi Barang</h2>
+        </div>
+        <button type="button" onclick="resetAll()" class="text-xs font-semibold text-slate-500 hover:text-rose-600 transition">
+          Reset
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+        <!-- Upload Foto -->
+        <div class="md:col-span-5">
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
+            Foto Barang <span class="text-rose-500">*</span>
+          </label>
+          <div id="dropZone" onclick="triggerFileSelect()"
+               class="relative border-2 border-dashed border-slate-300 rounded-xl p-4 text-center cursor-pointer hover:border-blue-500 hover:bg-slate-50 transition min-h-[200px] flex flex-col items-center justify-center overflow-hidden">
+            <input type="file" id="photoInput" accept="image/*" class="hidden" onclick="event.stopPropagation()" onchange="handleImageUpload(event)" />
+            <div id="uploadPlaceholder" class="space-y-2">
+              <div class="w-12 h-12 rounded-full bg-blue-50 text-blue-600 mx-auto flex items-center justify-center text-2xl">
+                📷
+              </div>
+              <p class="text-sm font-semibold text-slate-700">Klik atau seret foto barang ke sini</p>
+              <p class="text-xs text-slate-400">AI akan otomatis mengenali merek & jenis barang dari foto</p>
+            </div>
+            <img id="previewImage" src="" alt="Preview Barang" class="hidden max-h-48 w-auto rounded-lg object-contain shadow-sm" />
+          </div>
+          <p id="fileNameLabel" class="text-xs text-emerald-700 font-medium mt-1.5 truncate hidden"></p>
+        </div>
+
+        <!-- Kondisi & Nama Opsional -->
+        <div class="md:col-span-7 space-y-4">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+              Kondisi Barang <span class="text-rose-500">*</span>
+            </label>
+            <div class="grid grid-cols-2 gap-2.5 p-1.5 bg-slate-100 rounded-xl">
+              <button type="button" id="btnPreloved" onclick="setCondition('preloved')"
+                      class="py-2.5 px-3 rounded-lg text-xs sm:text-sm font-bold bg-white text-blue-700 shadow-sm transition">
+                ♻️ Preloved / Bekas
+              </button>
+              <button type="button" id="btnBaru" onclick="setCondition('baru')"
+                      class="py-2.5 px-3 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition">
+                ✨ Barang Baru
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label for="itemName" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+              Catatan Nama / Seri Barang <span class="text-slate-400 font-normal">(Opsional — AI mendeteksi dari foto)</span>
+            </label>
+            <input type="text" id="itemName"
+                   placeholder="Kosongkan agar AI mendeteksi dari foto, atau ketik detail tambahan..."
+                   class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500" />
+          </div>
+
+          <!-- Tombol Aksi Utama -->
+          <div class="pt-1 flex flex-col sm:flex-row gap-2.5">
+            <button type="button" id="analyzeBtn" onclick="runAutomaticAnalysis(false)"
+                    class="flex-1 py-3.5 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-bold text-sm shadow-md shadow-blue-600/20 transition flex items-center justify-center gap-2">
+              <span>🚀 Cek Harga & Rekomendasi Jual Otomatis</span>
+            </button>
+            <button type="button" onclick="runAutomaticAnalysis(true)"
+                    class="py-3.5 px-4 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold text-xs transition">
+              🧪 Mode Simulasi
+            </button>
+          </div>
+
+          <!-- Status Loading / Error -->
+          <div id="statusBox" class="hidden p-3.5 rounded-xl border text-xs flex flex-col gap-2">
+            <div class="flex items-center gap-3">
+              <div id="statusSpinner" class="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full spinner shrink-0"></div>
+              <span id="statusText" class="font-medium">Memproses...</span>
+            </div>
+            <div id="quotaFallbackAction" class="hidden pt-1">
+              <button type="button" onclick="runAutomaticAnalysis(true)"
+                      class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs transition">
+                Jalankan dengan Mode Simulasi Sekarang →
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Hasil Otomatis -->
+    <section id="resultSection" class="bg-slate-900 text-white rounded-2xl shadow-xl p-5 sm:p-7 space-y-6">
+      <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-800 pb-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-blue-400">Hasil Analisis Otomatis</span>
+            <span id="modeTag" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+              LIVE AI
+            </span>
+          </div>
+          <h2 id="detectedItemTitle" class="text-lg sm:text-2xl font-extrabold mt-1 text-white">
+            Lampirkan foto lalu klik "Cek Harga & Rekomendasi Jual Otomatis"
+          </h2>
+          <p id="detectedItemDesc" class="text-xs text-slate-400 mt-1">
+            Aplikasi akan otomatis menganalisis harga pembanding dari Shopee, Tokopedia, TikTok Shop, dan OLX/COD.
+          </p>
+        </div>
+        <button type="button" onclick="copyReport()" id="copyBtn"
+                class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white transition flex items-center gap-2 shrink-0">
+          📋 Salin Hasil untuk LKPD
+        </button>
+      </div>
+
+      <!-- 3 Kartu Keputusan Utama -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="bg-slate-800/80 border border-slate-700 rounded-xl p-4">
+          <div class="text-xs text-slate-400 font-medium">Harga Rata-Rata Pasar</div>
+          <div id="avgPriceDisplay" class="text-2xl sm:text-3xl font-extrabold text-white mt-1">Rp 0</div>
+          <div id="rangePriceDisplay" class="text-xs text-slate-400 mt-1.5">Rentang pasar: Rp 0 - Rp 0</div>
+        </div>
+
+        <div class="bg-gradient-to-br from-emerald-900/90 to-slate-800 border border-emerald-600/60 rounded-xl p-4">
+          <div class="text-xs text-emerald-300 font-bold uppercase tracking-wide">Worth Jual di Mana?</div>
+          <div id="bestPlatformDisplay" class="text-2xl sm:text-3xl font-extrabold text-emerald-400 mt-1">-</div>
+          <div id="bestReasonDisplay" class="text-xs text-slate-200 mt-1.5">Menunggu hasil analisis...</div>
+        </div>
+
+        <div class="bg-gradient-to-br from-blue-900/90 to-slate-800 border border-blue-600/60 rounded-xl p-4">
+          <div class="text-xs text-blue-300 font-bold uppercase tracking-wide">Saran Pasang Harga Jual</div>
+          <div id="recommendedSellPriceDisplay" class="text-2xl sm:text-3xl font-extrabold text-blue-300 mt-1">Rp 0</div>
+          <div id="estimatedNetDisplay" class="text-xs text-slate-200 mt-1.5">Estimasi uang bersih diterima: Rp 0</div>
+        </div>
+      </div>
+
+      <!-- Tabel Perbandingan Otomatis Semua Platform -->
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
+              <th class="py-3 px-3">Platform / Sumber</th>
+              <th class="py-3 px-3">Harga Pasar</th>
+              <th class="py-3 px-3">Biaya Admin</th>
+              <th class="py-3 px-3">Estimasi Bersih</th>
+              <th class="py-3 px-3">Rekomendasi</th>
+            </tr>
+          </thead>
+          <tbody id="comparisonTableBody" class="divide-y divide-slate-800 text-sm">
+            <tr>
+              <td colspan="5" class="py-8 text-center text-slate-500 text-xs">
+                Belum ada data. Lampirkan foto barang dan kondisi di atas, lalu tekan tombol analisis otomatis.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 text-xs text-slate-500 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200">
+    <p>Projek Informatika Kelas 12 • CekPasar AI (Multi-Model Fallback + Margin Calculator)</p>
+    <p>Dapat dibuka langsung di Google Chrome & dipublikasikan ke GitHub Pages / Netlify</p>
+  </footer>
+
+  <script>
+    let currentCondition = 'preloved';
+    let compressedBase64 = '';
+    let lastSummaryText = '';
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const savedKey = localStorage.getItem('cekpasar_gemini_key') || '';
+      const savedModel = localStorage.getItem('cekpasar_gemini_model') || 'gemini-3.5-flash-lite';
+      if (savedKey) {
+        document.getElementById('apiKeyInput').value = savedKey;
+        updateConnectionBadge(true, savedModel);
+      }
+      document.getElementById('modelSelect').value = savedModel;
+    });
+
+    function saveApiKey() {
+      const val = document.getElementById('apiKeyInput').value.trim();
+      const model = document.getElementById('modelSelect').value;
+      localStorage.setItem('cekpasar_gemini_key', val);
+      updateConnectionBadge(val.length > 10, model);
+    }
+
+    function saveModelChoice() {
+      const val = document.getElementById('apiKeyInput').value.trim();
+      const model = document.getElementById('modelSelect').value;
+      localStorage.setItem('cekpasar_gemini_model', model);
+      updateConnectionBadge(val.length > 10, model);
+    }
+
+    function toggleKeyVisibility() {
+      const input = document.getElementById('apiKeyInput');
+      const btn = document.getElementById('toggleKeyBtn');
+      if (input.type === 'password') {
+        input.type = 'text';
+        btn.textContent = '🙈 Sembunyikan';
+      } else {
+        input.type = 'password';
+        btn.textContent = '👁️ Lihat';
+      }
+    }
+
+    function updateConnectionBadge(connected, modelName) {
+      const badge = document.getElementById('connectionBadge');
+      if (connected) {
+        badge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Terhubung (${modelName})`;
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200';
+        badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500"></span> Siapkan API Key untuk Mode Live';
+      }
+    }
+
+    function formatRupiah(num) {
+      if (!num || isNaN(num)) return 'Rp 0';
+      return 'Rp ' + Math.round(num).toLocaleString('id-ID');
+    }
+
+    function triggerFileSelect() {
+      document.getElementById('photoInput').click();
+    }
+
+    const dropZone = document.getElementById('dropZone');
+    ['dragenter', 'dragover'].forEach(evt => {
+      dropZone.addEventListener(evt, e => {
+        e.preventDefault();
+        dropZone.classList.add('drop-active');
+      });
+    });
+    ['dragleave', 'drop'].forEach(evt => {
+      dropZone.addEventListener(evt, e => {
+        e.preventDefault();
+        dropZone.classList.remove('drop-active');
+      });
+    });
+    dropZone.addEventListener('drop', e => {
+      const files = e.dataTransfer.files;
+      if (files && files[0]) processImageFile(files[0]);
+    });
+
+    function handleImageUpload(event) {
+      const file = event.target.files[0];
+      if (file) processImageFile(file);
+    }
+
+    function processImageFile(file) {
+      if (!file.type.startsWith('image/')) {
+        showStatus('error', 'Harap pilih file gambar (JPG, PNG, atau WEBP).', false);
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const imgObj = new Image();
+        imgObj.onload = function() {
+          const canvas = document.createElement('canvas');
+          const maxDim = 640; // Smaller size saves tokens & avoids rate limits
+          let w = imgObj.width;
+          let h = imgObj.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+          }
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(imgObj, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+          compressedBase64 = dataUrl.split(',')[1];
+
+          const preview = document.getElementById('previewImage');
+          preview.src = dataUrl;
+          preview.classList.remove('hidden');
+          document.getElementById('uploadPlaceholder').classList.add('hidden');
+          const label = document.getElementById('fileNameLabel');
+          label.textContent = '✓ Foto siap dianalisis: ' + file.name;
+          label.classList.remove('hidden');
+          hideStatus();
+        };
+        imgObj.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function setCondition(cond) {
+      currentCondition = cond;
+      const btnPreloved = document.getElementById('btnPreloved');
+      const btnBaru = document.getElementById('btnBaru');
+      if (cond === 'preloved') {
+        btnPreloved.className = 'py-2.5 px-3 rounded-lg text-xs sm:text-sm font-bold bg-white text-blue-700 shadow-sm transition';
+        btnBaru.className = 'py-2.5 px-3 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition';
+      } else {
+        btnBaru.className = 'py-2.5 px-3 rounded-lg text-xs sm:text-sm font-bold bg-white text-blue-700 shadow-sm transition';
+        btnPreloved.className = 'py-2.5 px-3 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition';
+      }
+    }
+
+    function showStatus(type, message, showSimButton) {
+      const box = document.getElementById('statusBox');
+      const spinner = document.getElementById('statusSpinner');
+      const text = document.getElementById('statusText');
+      const simAction = document.getElementById('quotaFallbackAction');
+
+      box.classList.remove('hidden', 'bg-blue-50', 'border-blue-200', 'text-blue-800', 'bg-rose-50', 'border-rose-200', 'text-rose-800');
+      if (type === 'loading') {
+        box.classList.add('bg-blue-50', 'border-blue-200', 'text-blue-800');
+        spinner.classList.remove('hidden');
+        simAction.classList.add('hidden');
+      } else {
+        box.classList.add('bg-rose-50', 'border-rose-200', 'text-rose-800');
+        spinner.classList.add('hidden');
+        if (showSimButton) {
+          simAction.classList.remove('hidden');
+        } else {
+          simAction.classList.add('hidden');
+        }
+      }
+      text.textContent = message;
+    }
+
+    function hideStatus() {
+      document.getElementById('statusBox').classList.add('hidden');
+    }
+
+    async function requestModel(apiKey, modelName, parts) {
+      const payload = {
+        contents: [{ parts }],
+        generationConfig: {
+          temperature: 0.2,
+          responseMimeType: 'application/json'
+        }
+      };
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await response.json();
+      return { response, data };
+    }
+
+    async function runAutomaticAnalysis(forceSimulation) {
+      const apiKey = document.getElementById('apiKeyInput').value.trim();
+      const manualHint = document.getElementById('itemName').value.trim();
+      const selectedModel = document.getElementById('modelSelect').value;
+
+      if (!forceSimulation && !compressedBase64 && !manualHint) {
+        showStatus('error', 'Lampirkan foto barang terlebih dahulu (atau ketik nama barang) sebelum memulai analisis.', false);
+        return;
+      }
+
+      if (forceSimulation || !apiKey) {
+        if (!forceSimulation && !apiKey) {
+          showStatus('error', 'API Key belum diisi. Tempel Gemini API Key di kotak atas, atau klik Mode Simulasi.', true);
+          document.getElementById('apiKeyInput').focus();
+          return;
+        }
+        runSimulationFallback(manualHint);
+        return;
+      }
+
+      const btn = document.getElementById('analyzeBtn');
+      btn.disabled = true;
+      btn.classList.add('opacity-70', 'cursor-not-allowed');
+
+      try {
+        const condLabel = currentCondition === 'preloved' ? 'Preloved / Bekas layak pakai' : 'Baru (New)';
+        const promptText = `Identifikasi barang dari foto ini${manualHint ? ` (catatan: "${manualHint}")` : ''} dengan kondisi: ${condLabel}.
+Berikan estimasi harga pasar realistis di Indonesia saat ini pada 4 platform (Shopee, Tokopedia, TikTok Shop, OLX / COD) dalam JSON valid dengan skema persis berikut:
+{
+  "nama_barang": "Nama lengkap & seri barang terdeteksi",
+  "deskripsi_singkat": "Ringkasan kondisi pasar barang ini di Indonesia (1 kalimat)",
+  "harga_platform": [
+    { "platform": "Shopee", "harga": 150000, "admin_persen": 6.5, "catatan": "Rata-rata listing serupa" },
+    { "platform": "Tokopedia", "harga": 155000, "admin_persen": 6.5, "catatan": "Rata-rata listing serupa" },
+    { "platform": "TikTok Shop", "harga": 145000, "admin_persen": 7.0, "catatan": "Harga promo / live" },
+    { "platform": "OLX / COD", "harga": 140000, "admin_persen": 0, "catatan": "Tanpa potongan admin" }
+  ]
+}`;
+
+        const parts = [{ text: promptText }];
+        if (compressedBase64) {
+          parts.push({
+            inlineData: {
+              mimeType: 'image/jpeg',
+              data: compressedBase64
+            }
+          });
+        }
+
+        // Build ordered model fallback list starting with user's choice
+        const candidateModels = [
+          selectedModel,
+          'gemini-3.5-flash-lite',
+          'gemini-3.6-flash',
+          'gemini-3.8-flash'
+        ].filter((v, i, a) => a.indexOf(v) === i);
+
+        let finalData = null;
+        let usedModel = selectedModel;
+        let lastErrMsg = '';
+        let hitQuotaLimit = false;
+
+        for (const model of candidateModels) {
+          showStatus('loading', `Menganalisis foto & harga pasar menggunakan ${model}...`, false);
+          const { response, data } = await requestModel(apiKey, model, parts);
+          if (response.ok) {
+            finalData = data;
+            usedModel = model;
+            break;
+          }
+          lastErrMsg = data?.error?.message || `HTTP ${response.status}`;
+          if (response.status === 429 || lastErrMsg.toLowerCase().includes('quota')) {
+            hitQuotaLimit = true;
+            continue; // Try next model with separate quota bucket
+          }
+          if (response.status === 404 || response.status === 503) {
+            continue;
+          }
+          break; // For invalid API key (400/401/403), stop immediately
+        }
+
+        if (!finalData) {
+          if (hitQuotaLimit) {
+            throw new Error('QUOTA_EXCEEDED: Kuota gratis harian/menit pada proyek Google AI Studio kamu sudah penuh (atau limit 0 untuk akun baru).');
+          }
+          throw new Error(lastErrMsg);
+        }
+
+        const rawText = finalData?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('\n') || '';
+        const jsonMatch = rawText.match(/```json\s*([\s\S]*?)\s*```/) || rawText.match(/(\{[\s\S]*\})/);
+
+        if (!jsonMatch) {
+          throw new Error('Respons AI tidak terbaca. Silakan coba lagi.');
+        }
+
+        const parsed = JSON.parse(jsonMatch[1]);
+        renderAnalysisResult(parsed, true, usedModel);
+        hideStatus();
+      } catch (err) {
+        const isQuota = err.message.startsWith('QUOTA_EXCEEDED');
+        showStatus('error', err.message.replace('QUOTA_EXCEEDED: ', ''), isQuota);
+      } finally {
+        btn.disabled = false;
+        btn.classList.remove('opacity-70', 'cursor-not-allowed');
+      }
+    }
+
+    function runSimulationFallback(manualHint) {
+      const sampleName = manualHint || (currentCondition === 'preloved'
+        ? 'Sepatu Sneakers Ventela Public Black Natural (Simulasi Deteksi Foto)'
+        : 'Sepatu Sneakers Ventela Public Black Natural Baru (Simulasi)');
+      const multiplier = currentCondition === 'preloved' ? 0.62 : 1.0;
+
+      const simulatedData = {
+        nama_barang: sampleName,
+        deskripsi_singkat: 'Data simulasi pasar berdasarkan perbandingan harga e-commerce Indonesia.',
+        harga_platform: [
+          { platform: 'Shopee', harga: Math.round(280000 * multiplier), admin_persen: 6.5, catatan: 'Simulasi pasar' },
+          { platform: 'Tokopedia', harga: Math.round(290000 * multiplier), admin_persen: 6.5, catatan: 'Simulasi pasar' },
+          { platform: 'TikTok Shop', harga: Math.round(275000 * multiplier), admin_persen: 7.0, catatan: 'Simulasi pasar' },
+          { platform: 'OLX / COD', harga: Math.round(265000 * multiplier), admin_persen: 0, catatan: 'Tanpa potongan admin' }
+        ]
+      };
+      renderAnalysisResult(simulatedData, false, 'SIMULASI');
+      hideStatus();
+    }
+
+    function renderAnalysisResult(data, isLive, modelLabel) {
+      const condText = currentCondition === 'preloved' ? 'Preloved / Bekas' : 'Baru';
+      const items = (data.harga_platform || []).filter(i => Number(i.harga) > 0).map(i => {
+        const price = Number(i.harga);
+        const feePct = Number(i.admin_persen) || 0;
+        const feeRp = price * (feePct / 100);
+        const net = price - feeRp;
+        return {
+          platform: i.platform,
+          price,
+          feePct,
+          feeRp,
+          net,
+          catatan: i.catatan || ''
+        };
+      });
+
+      if (items.length === 0) return;
+
+      const avgPrice = items.reduce((sum, x) => sum + x.price, 0) / items.length;
+      const minPrice = Math.min(...items.map(x => x.price));
+      const maxPrice = Math.max(...items.map(x => x.price));
+
+      const sorted = [...items].sort((a, b) => b.net - a.net);
+      const best = sorted[0];
+
+      const suggestedSellPrice = Math.round((best.price * 0.98) / 1000) * 1000;
+      const estimatedNetAtSuggested = suggestedSellPrice * (1 - best.feePct / 100);
+
+      document.getElementById('detectedItemTitle').textContent = `${data.nama_barang} (${condText})`;
+      document.getElementById('detectedItemDesc').textContent = data.deskripsi_singkat || '';
+
+      const modeTag = document.getElementById('modeTag');
+      modeTag.classList.remove('hidden');
+      if (isLive) {
+        modeTag.textContent = `LIVE • ${modelLabel.toUpperCase()}`;
+        modeTag.className = 'text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+      } else {
+        modeTag.textContent = 'MODE SIMULASI';
+        modeTag.className = 'text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30';
+      }
+
+      document.getElementById('avgPriceDisplay').textContent = formatRupiah(avgPrice);
+      document.getElementById('rangePriceDisplay').textContent = `Rentang pasar: ${formatRupiah(minPrice)} – ${formatRupiah(maxPrice)}`;
+
+      document.getElementById('bestPlatformDisplay').textContent = best.platform;
+      document.getElementById('bestReasonDisplay').textContent = `Potongan admin ${best.feePct}% (cuan bersih paling tinggi)`;
+
+      document.getElementById('recommendedSellPriceDisplay').textContent = formatRupiah(suggestedSellPrice);
+      document.getElementById('estimatedNetDisplay').textContent = `Estimasi uang bersih diterima: ${formatRupiah(estimatedNetAtSuggested)}`;
+
+      const colorMap = {
+        'Shopee': 'text-orange-400',
+        'Tokopedia': 'text-emerald-400',
+        'TikTok Shop': 'text-slate-100',
+        'OLX / COD': 'text-blue-400'
+      };
+
+      const tbody = document.getElementById('comparisonTableBody');
+      tbody.innerHTML = sorted.map((row, idx) => {
+        const isBest = idx === 0;
+        const pColor = colorMap[row.platform] || 'text-white';
+        const badge = isBest
+          ? '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">★ PALING WORTH IT</span>'
+          : `<span class="text-xs text-slate-400">Peringkat #${idx + 1}</span>`;
+        return `
+          <tr class="${isBest ? 'bg-emerald-950/30' : ''}">
+            <td class="py-3.5 px-3">
+              <div class="font-bold ${pColor}">${row.platform}</div>
+              <div class="text-[11px] text-slate-400">${row.catatan}</div>
+            </td>
+            <td class="py-3.5 px-3 font-semibold text-slate-200">${formatRupiah(row.price)}</td>
+            <td class="py-3.5 px-3 text-xs text-rose-300">-${formatRupiah(row.feeRp)} (${row.feePct}%)</td>
+            <td class="py-3.5 px-3 font-extrabold text-white">${formatRupiah(row.net)}</td>
+            <td class="py-3.5 px-3">${badge}</td>
+          </tr>
+        `;
+      }).join('');
+
+      lastSummaryText = [
+        'HASIL ANALISIS OTOMATIS CEKPASAR AI',
+        `Barang Terdeteksi: ${data.nama_barang} (${condText})`,
+        `Harga Rata-Rata Pasar: ${formatRupiah(avgPrice)} (Rentang: ${formatRupiah(minPrice)} - ${formatRupiah(maxPrice)})`,
+        `Rekomendasi Worth Jual di: ${best.platform}`,
+        `Saran Harga Jual: ${formatRupiah(suggestedSellPrice)} (Estimasi Bersih: ${formatRupiah(estimatedNetAtSuggested)})`,
+        'Perbandingan Platform: ' + sorted.map(s => `${s.platform}: ${formatRupiah(s.price)} -> Bersih ${formatRupiah(s.net)}`).join(' | ')
+      ].join('\n');
+
+      document.getElementById('resultSection').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function copyReport() {
+      if (!lastSummaryText) {
+        showStatus('error', 'Jalankan analisis terlebih dahulu agar hasil bisa disalin ke LKPD.', false);
+        return;
+      }
+      navigator.clipboard.writeText(lastSummaryText).then(() => {
+        const btn = document.getElementById('copyBtn');
+        const old = btn.innerHTML;
+        btn.innerHTML = '✅ Berhasil Disalin!';
+        setTimeout(() => { btn.innerHTML = old; }, 2000);
+      });
+    }
+
+    function resetAll() {
+      compressedBase64 = '';
+      lastSummaryText = '';
+      document.getElementById('photoInput').value = '';
+      document.getElementById('itemName').value = '';
+      document.getElementById('previewImage').classList.add('hidden');
+      document.getElementById('uploadPlaceholder').classList.remove('hidden');
+      document.getElementById('fileNameLabel').classList.add('hidden');
+      document.getElementById('modeTag').classList.add('hidden');
+      document.getElementById('detectedItemTitle').textContent = 'Lampirkan foto lalu klik "Cek Harga & Rekomendasi Jual Otomatis"';
+      document.getElementById('detectedItemDesc').textContent = 'Aplikasi akan otomatis menganalisis harga pembanding dari Shopee, Tokopedia, TikTok Shop, dan OLX/COD.';
+      document.getElementById('avgPriceDisplay').textContent = 'Rp 0';
+      document.getElementById('rangePriceDisplay').textContent = 'Rentang pasar: Rp 0 - Rp 0';
+      document.getElementById('bestPlatformDisplay').textContent = '-';
+      document.getElementById('bestReasonDisplay').textContent = 'Menunggu hasil analisis...';
+      document.getElementById('recommendedSellPriceDisplay').textContent = 'Rp 0';
+      document.getElementById('estimatedNetDisplay').textContent = 'Estimasi uang bersih diterima: Rp 0';
+      document.getElementById('comparisonTableBody').innerHTML = '<tr><td colspan="5" class="py-8 text-center text-slate-500 text-xs">Belum ada data. Lampirkan foto barang dan kondisi di atas, lalu tekan tombol analisis otomatis.</td></tr>';
+      setCondition('preloved');
+      hideStatus();
+    }
+  </script>
+</body>
+</html>
